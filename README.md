@@ -4,6 +4,16 @@
 
 [Open the demo on AWS Amplify](https://preview-pzpj--recoveryops.amplify.app/) · [Watch the demo](https://youtu.be/6bo6qUTmDvA) · [Read the story](https://builder.aws.com/project/3OIAUW0a5rqCPqLHTDPDbtIJyrX/the-store-approved-my-refund-where-did-the-last-dollar499-go) · [How the app was built](docs/AMPLIFY.md) · [Data boundaries](docs/PRIVACY.md) · [MIT license](LICENSE)
 
+![The seller's reply says the refund was issued. The credit check shows $4.99 still owed.](docs/images/03-reply-vs-credit.png)
+
+## Architecture
+
+The order, the fixed rules and the one-time worker never leave the browser tab. Only the policy text you paste goes to Amazon Bedrock, and only when you press the button.
+
+![Architecture: the browser tab sends the policy text to a route on AWS Amplify Gen 3, which counts the call in Postgres, asks Amazon Bedrock and returns sentences found in the text.](docs/images/10-architecture.png)
+
+[Editable draw.io file](docs/images/architecture.drawio)
+
 ## Try it in a minute
 
 1. In **Demo order**, compare the labels. Open **Seller policy**. Clause C covers the original shipping charge when the store sends the wrong size.

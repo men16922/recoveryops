@@ -12,6 +12,8 @@
 | Demo seller                          | A local state transition                                                                                       | Simulated reply and credits                                                                               |
 | Customer's real seller               | Nothing from this app automatically                                                                            | The customer can take the text to the seller                                                              |
 
+![Your tab sees everything. The browser worker sees three codes. Amazon Bedrock sees only the pasted policy.](images/11-data-boundary.png)
+
 ## The optional AI reader
 
 Pressing **Ask AI to read it too** sends one request with one field, the policy text. The server refuses a request that carries any other field. The browser refuses to send text that contains the order number you entered. It cannot recognize every personal detail, so paste the store's public page and not an email about your order.

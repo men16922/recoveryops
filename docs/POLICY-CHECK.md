@@ -15,7 +15,11 @@ The first three rounds shaped the [fixed rules](../lib/clauses.ts), the [AI inst
 
 The policy that only the AI found promises a full refund and free return delivery to customers who received items "incorrectly". Both readers missed a policy that mentions an item that is "damaged, incorrect or missing" in passing. The shipped version still misses it.
 
+![Of 7 policies that cover a wrong item, the rules found 5 and the rules with AI found 6, with no wrong suggestions in the other 37.](images/09-unseen-test.png)
+
 ## Why there is a second reader
+
+![Fixed rules always run and their finds are selected. Amazon Bedrock only points at a sentence, and code quotes it from the source.](images/07-two-readers.png)
 
 In the third round the rules found 2 of 4 policies. One they missed says "different from what you ordered". Our own keyword search had missed it too. The model found it.
 
