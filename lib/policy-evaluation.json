@@ -1,0 +1,23 @@
+{
+  "modelId": "amazon.nova-micro-v1:0",
+  "region": "us-east-1",
+  "policyHash": "ca88aae137cc0f053ac0ae432d66b9ad4c5a456a07ff106536e96dd910a0f401",
+  "analyzedAt": "2026-12-27T08:21:42.980Z",
+  "stopReason": "end_turn",
+  "tokens": {
+    "input": 469,
+    "output": 91
+  },
+  "result": {
+    "contactDays": 30,
+    "contactSource": "A",
+    "prepaidLabel": true,
+    "labelSource": "B",
+    "refundStandardShipping": true,
+    "shippingSource": "C",
+    "issueBusinessDays": 5,
+    "issueSource": "D",
+    "replacementNeedsStock": true,
+    "stockSource": "E"
+  }
+}

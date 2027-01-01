@@ -1,0 +1,20 @@
+{
+  "name": "recoveryops",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run bundle",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "recoveryops",
+      "emailAndPassword": {
+        "enabled": true
+      }
+    }
+  }
+}

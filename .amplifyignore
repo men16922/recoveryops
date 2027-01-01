@@ -1,0 +1,8 @@
+.local/
+.env*
+.secrets/
+.next/
+.amplify/
+docs/evidence/*.png
+node_modules/
+.git/

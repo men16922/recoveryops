@@ -1,0 +1,35 @@
+{
+  "id": "northline-example-v1",
+  "merchant": "Northline Goods",
+  "notice": "Fictional store rules for the public demo only. These are not Amazon's terms.",
+  "clauses": [
+    {
+      "id": "A",
+      "text": "If we send the wrong item or size, contact Northline Goods within 30 calendar days of delivery."
+    },
+    {
+      "id": "B",
+      "text": "For an incorrect shipment, we provide a prepaid return label at no cost to the buyer."
+    },
+    {
+      "id": "C",
+      "text": "A refund for an incorrect shipment covers the full price paid for the item and the original standard shipping charge."
+    },
+    {
+      "id": "D",
+      "text": "After accepting a return, we issue a refund to the original payment method within five business days."
+    },
+    {
+      "id": "E",
+      "text": "A replacement in the size originally ordered is subject to stock. We never charge extra for a replacement of an incorrect shipment."
+    },
+    {
+      "id": "F",
+      "text": "For a change of mind, the buyer pays return postage and original shipping is not refundable."
+    },
+    {
+      "id": "G",
+      "text": "Unopened seasonal gifts may be exchanged for store credit for 14 days."
+    }
+  ]
+}
