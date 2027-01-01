@@ -2,7 +2,7 @@
 
 **You ordered Large. Small arrived.** Check a shopping agent purchase, choose a remedy and verify what actually came back.
 
-[Open the demo on AWS Amplify](https://preview-pzpj--recoveryops.amplify.app/) · [How the app was built](docs/AMPLIFY.md) · [Data boundaries](docs/PRIVACY.md) · [MIT license](LICENSE)
+[Open the demo on AWS Amplify](https://preview-pzpj--recoveryops.amplify.app/) · [Watch the demo](https://youtu.be/6bo6qUTmDvA) · [Read the story](https://builder.aws.com/project/3OIAUW0a5rqCPqLHTDPDbtIJyrX/the-store-approved-my-refund-where-did-the-last-dollar499-go) · [How the app was built](docs/AMPLIFY.md) · [Data boundaries](docs/PRIVACY.md) · [MIT license](LICENSE)
 
 ## Try it in a minute
 
