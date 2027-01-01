@@ -63,6 +63,20 @@ try {
     result.checks['retired' + route] = [404, 410].includes(retired.status)
     await retired.body?.cancel()
   }
+  // Refusals that happen before the daily counter or the model is touched.
+  const reader = (body, headers) =>
+    fetch(new URL('/api/read-policy', base), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30000),
+    }).then((r) => r.status)
+  const text = 'Returns are accepted within 30 days of delivery in new condition.'
+  result.checks.readerNeedsPost = (await get('/api/read-policy')).status === 405
+  result.checks.readerRefusesOrder = (await reader({ policy: text, item: 'Mug' })) === 400
+  result.checks.readerRefusesOtherSites =
+    (await reader({ policy: text }, { 'Sec-Fetch-Site': 'cross-site' })) === 403
+  result.checks.readerRefusesLongText = (await reader({ policy: 'x'.repeat(24001) })) === 413
   const broken = Object.entries(result.checks)
     .filter(([, ok]) => !ok)
     .map(([id]) => id)

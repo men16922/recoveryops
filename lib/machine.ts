@@ -83,7 +83,7 @@ export function transition(s: Case, e: Event): Case {
       order: e.order,
       phase: 'review',
       generation: generation + 1,
-      quotes: suggested(e.order.clauses ?? [], goal),
+      quotes: suggested(e.order.clauses ?? [], goal, e.order.issue),
     }
   if (!order) return s
   if (
@@ -107,7 +107,7 @@ export function transition(s: Case, e: Event): Case {
             goal: e.goal,
             guided: false,
             notice: false,
-            quotes: suggested(order.clauses ?? [], e.goal),
+            quotes: suggested(order.clauses ?? [], e.goal, order.issue),
           }
         : s
     case 'plain':
@@ -125,7 +125,10 @@ export function transition(s: Case, e: Event): Case {
         return { ...fresh, phase: 'review', guided: false, notice: false }
       return s
     case 'quote': {
-      if (phase !== 'draft' || !relevant(order.clauses ?? [], goal).some((c) => c.id === e.id))
+      if (
+        phase !== 'draft' ||
+        !relevant(order.clauses ?? [], goal, order.issue).some((c) => c.id === e.id)
+      )
         return s
       const quotes = s.quotes.includes(e.id)
         ? s.quotes.filter((id) => id !== e.id)

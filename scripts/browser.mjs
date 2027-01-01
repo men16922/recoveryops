@@ -13,6 +13,8 @@ const engines = { chromium, firefox, webkit }
 const enabled = (process.env.ENGINES || 'chromium,webkit,firefox').split(',')
 const grab = process.env.SCREENSHOTS !== '0'
 const fast = process.env.QUICK === '1'
+// LIVE_READER=1 lets Chromium make two real model calls. Every other reader response is scripted.
+const live = process.env.LIVE_READER === '1'
 const synthetic = 'CHECK-Q7-612'
 const desktop = { width: 1440, height: 900 },
   mobile = { width: 390, height: 844 }
@@ -84,6 +86,8 @@ async function exercise(name) {
     posts: 0,
     leaks: 0,
     checksAfterLoad: 0,
+    readerCalls: 0,
+    liveReaderCalls: 0,
   }
   report.runs.push(run)
   console.log('Testing', name, run.version)
@@ -103,6 +107,7 @@ async function exercise(name) {
     const set = async (id, value) => tid(id).fill(value)
     const log = async () => page.evaluate(() => window.probe)
     const snapshots = []
+    const reader = { open: false, text: '' }
     let measuring = false
     const loadRequests = new Set()
     let photoURL = ''
@@ -122,6 +127,15 @@ async function exercise(name) {
     context.on('request', (req) => {
       const u = new URL(req.url())
       if (!/^https?:$/.test(u.protocol)) return
+      if (reader.open && u.origin === url.origin && u.pathname === '/api/read-policy') {
+        // The one request the app may make: policy text, one field, no order or cookie.
+        const body = JSON.parse(req.postData())
+        if (Object.keys(body).join() !== 'policy' || body.policy !== reader.text) run.leaks++
+        if (JSON.stringify([body, req.headers()]).includes(synthetic)) run.leaks++
+        if (req.headers().cookie || u.search || req.method() !== 'POST') run.leaks++
+        run.readerCalls++
+        return
+      }
       if (req.method() !== 'GET') run.posts++
       if (
         (req.url() + ' ' + req.postData() + ' ' + JSON.stringify(req.headers())).includes(synthetic)
@@ -540,6 +554,149 @@ async function exercise(name) {
       run.privateRuns++
     }
 
+    async function issueCases(ko) {
+      await lang(ko)
+      for (const [issue, code, expected, received, goal] of [
+        ['item', 'WRONG_ITEM', 'Blue mug', 'Green mug', 'EXCHANGE'],
+        ['missing', 'MISSING_ITEM', '3 jars', '2 jars', 'REFUND'],
+        ['damaged', 'DAMAGED_ITEM', '', 'Cracked lid', 'EXCHANGE'],
+      ]) {
+        const label = (ko ? 'ko-' : 'en-') + 'issue-' + issue
+        await click('private')
+        await click('issue-' + issue)
+        assert.equal(await tid('issue-' + issue).getAttribute('aria-pressed'), 'true')
+        await set('field-item', 'Kitchen set ' + synthetic)
+        if (expected) await set('field-expected', expected)
+        else assert.equal(await tid('field-expected').count(), 0)
+        await click('compare')
+        await page.locator('.warning-panel').waitFor()
+        await set('field-received', received)
+        await set('field-amount', '18.20')
+        await set(
+          'field-policy',
+          'We do not accept worn items.\nIf your item is damaged, incorrect or missing, contact us.\nIf an item is missing from your order, we refund it.',
+        )
+        assert.match(
+          await tid('policy-found').innerText(),
+          /(?:sentences? covers? this problem|해당하는 문장 \d+개)/,
+        )
+        await snap(label, { axe: issue === 'damaged', capture: true })
+        await click('compare')
+        await phase('review')
+        await click(goal)
+        const before = await log()
+        await click('allow')
+        await phase('draft')
+        assert.deepEqual((await log()).received.slice(before.received.length), [
+          { issue: code, stage: 'DELIVERED', request: goal },
+        ])
+        const text = await tid('letter').innerText()
+        assert.ok(text.includes(received) && !/\bsize\b|크기/.test(text))
+        await snap(label + '-letter', { axe: issue === 'missing', capture: true })
+        await click('submit')
+        await phase('manual')
+        if (goal === 'REFUND') {
+          await set('observed', '18.20')
+          await click('check-total')
+        } else {
+          await click('size-wrong')
+          await phase('recheck')
+          await snap(label + '-again', { axe: issue === 'item', capture: true })
+          await click('follow')
+          await phase('followup')
+          assert.doesNotMatch(await tid('letter').innerText(), /\bsize\b|크기/)
+          await click('submit')
+          await click('size-ok')
+        }
+        await phase('done')
+        assert.doesNotMatch(await root.innerText(), /\bsize\b|크기/)
+        await noTrace()
+        await click('finish')
+        await click('sample')
+        await phase('review')
+        run.journeys.push('own ' + issue + ' ' + (ko ? 'ko' : 'en'))
+        run.privateRuns++
+      }
+    }
+
+    async function readerCase(ko) {
+      await lang(ko)
+      const prefix = ko ? 'ko-' : 'en-'
+      const rule =
+        'When the parcel holds something other than your selection, we pay postage both ways and send the right one.'
+      const text =
+        'Returns are open for 30 days from delivery.\n' + rule + '\nGift cards are final sale.'
+      const real = live && name === 'chromium'
+      const answers = [
+        { status: 429, json: { reason: 'limit' } },
+        { status: 503, json: { reason: 'unavailable' } },
+        // A cut quote and an invented one. The app must widen the first and drop the second.
+        {
+          status: 200,
+          json: {
+            clauses: [
+              { quote: 'we pay postage both ways', covers: ['wrong'] },
+              { quote: 'We refund twice the price.', covers: ['wrong'] },
+            ],
+          },
+        },
+      ]
+      const scripted = (route) => route.fulfill(answers.shift())
+      await click('private')
+      await click('issue-item')
+      await set('field-item', synthetic)
+      await set('field-expected', 'Blue mug')
+      await set('field-received', 'Green mug')
+      await set('field-amount', '18.20')
+      assert.equal(await tid('read-ai').count(), 0)
+      await page.locator('form details summary').first().click()
+      await set('field-ref', synthetic)
+      // An order number inside the paste stops the request before it starts.
+      await set('field-policy', text + ' ' + synthetic)
+      await click('read-ai')
+      assert.match(await tid('read-result').innerText(), /order number|주문번호/)
+      assert.equal(run.posts, 0)
+      await set('field-policy', text)
+      assert.match(await tid('policy-found').innerText(), /No sentence|문장이 없습니다/)
+      reader.open = true
+      reader.text = text
+      await page.route('**/api/read-policy', scripted)
+      for (const word of [/limit is used|한도에 도달/, /could not read|읽지 못했습니다/]) {
+        await click('read-ai')
+        await tid('read-result').filter({ hasText: word }).waitFor()
+      }
+      // The browser logs the two scripted failures by itself.
+      run.consoleErrors = run.consoleErrors.filter((m) => !/status of (?:429|503)/.test(m))
+      if (real) {
+        await page.unroute('**/api/read-policy', scripted)
+        run.liveReaderCalls++
+      }
+      await click('read-ai')
+      await tid('read-result')
+        .filter({ hasText: /AI found 1 more|1개를 더/ })
+        .waitFor({ timeout: 35000 })
+      await snap(prefix + 'reader', { axe: true, capture: true })
+      if (!real) await page.unroute('**/api/read-policy', scripted)
+      reader.open = false
+      await click('compare')
+      await phase('review')
+      await click('EXCHANGE')
+      await click('allow')
+      await phase('draft')
+      const letter = () => tid('letter').innerText()
+      assert.ok(!(await letter()).includes(rule), 'A model find must not be preselected')
+      assert.match(await tid('quotes').innerText(), /Found by AI|AI가 찾음/)
+      await snap(prefix + 'reader-quotes', { axe: true, capture: true })
+      await tid('quote-A1').check()
+      assert.ok((await letter()).includes('“' + rule + '”'))
+      await snap(prefix + 'reader-letter', { axe: true, capture: true })
+      await noTrace()
+      await click('sample')
+      await phase('review')
+      run.journeys.push('AI policy reader ' + (ko ? 'ko' : 'en') + (real ? ' live' : ' scripted'))
+      run.privateRuns++
+    }
+
     async function keyboardDemo() {
       await lang(false)
       await page.keyboard.press('Tab')
@@ -566,6 +723,8 @@ async function exercise(name) {
     await demo({ goal: 'EXCHANGE', ko: true, allow: false, record: true, discard: true })
     await privateCase('REFUND', false, true, true)
     await policyCase(true)
+    await issueCases(true)
+    await readerCase(true)
     await resize({ width: 320, height: 730 })
     await privateCase('EXCHANGE', true, false, false)
     await noTrace()
@@ -611,6 +770,8 @@ async function exercise(name) {
       await resize(desktop)
       if (name === 'chromium') await keyboardDemo()
       await policyCase(false)
+      await issueCases(false)
+      await readerCase(false)
       await privateCase('EXCHANGE', false, true, false)
       await privateCase('REFUND', true, false, false)
       await lang(false)

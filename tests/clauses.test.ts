@@ -2,13 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cleanPolicy, findClauses, policyLimit, relevant, suggested } from '../lib/clauses'
 import { initial, transition as act, type Case } from '../lib/machine'
-import { missingShipping, personalOrder, practice } from '../lib/order'
+import { issues, missingShipping, personalOrder, practice, type Issue } from '../lib/order'
+import { connection, workerSource } from '../lib/assistant'
+import { runInNewContext } from 'node:vm'
 import { letter } from '../lib/letter'
 
-const quotes = (text: string, goal: 'REFUND' | 'EXCHANGE' = 'REFUND') => {
+const quotes = (text: string, goal: 'REFUND' | 'EXCHANGE' = 'REFUND', issue: Issue = 'size') => {
   const found = findClauses(text)
-  const ids = suggested(found, goal)
-  return relevant(found, goal)
+  const ids = suggested(found, goal, issue)
+  return relevant(found, goal, issue)
     .filter((c) => ids.includes(c.id))
     .map((c) => c.text)
 }
@@ -29,9 +31,12 @@ test('T14 the seller-error sentence is chosen over the change-of-mind sentence',
 test('T14 exceptions, denials and the shopper’s own mistake are read in the right direction', () => {
   const covered = [
     'Original shipping is non-refundable unless we sent you the wrong item.',
+    'If you received the wrong Acme order, we will refund the original shipping charge.',
+    'If the item is incorrect we will send you a free return label.',
     'We refund original shipping charges if the order is not as described.',
   ]
   const uncovered = [
+    'If you accidentally sent the wrong item to us in your return, we will refund you.',
     'If you ordered the wrong size, original shipping is not refundable.',
     'If we ship an incorrect item we do not refund the original shipping charge.',
     'We refund the wrong item in full, except for original shipping charges.',
@@ -85,7 +90,9 @@ test('T15 quotes follow the goal, can be removed and never reach a follow-up by 
   assert.doesNotMatch(write(none), /policy says/)
   const swap = act(s, { type: 'goal', goal: 'EXCHANGE' })
   assert.ok(
-    swap.quotes.every((id) => relevant(order.clauses!, 'EXCHANGE').some((c) => c.id === id)),
+    swap.quotes.every((id) =>
+      relevant(order.clauses!, 'EXCHANGE', 'size').some((c) => c.id === id),
+    ),
   )
 })
 
@@ -101,4 +108,74 @@ test('T15 a shortfall is explained only when it equals the shipping entered', ()
   assert.doesNotMatch(other, /shipping/)
   for (const shipping of ['37.50', '40', 'free', '-1'])
     assert.equal(personalOrder({ ...practice, shipping }), null)
+})
+
+test('T16 each kind of mistake gets only the rules that name it', () => {
+  const text = [
+    'If an item arrives damaged, we send a replacement.',
+    'If we sent the wrong item, we send a prepaid return label.',
+    'If an item is missing from your order, we refund it within 5 business days of your report.',
+    'We do not accept worn or damaged products as returns.',
+    'We are not liable for any loss or damage caused by our website.',
+    'If we receive an item back that is damaged, we may refuse a refund.',
+  ].join('\n')
+  const first = { damaged: 0, item: 1, size: 1, missing: 2 }
+  for (const issue of issues)
+    assert.deepEqual(quotes(text, 'REFUND', issue), [text.split('\n')[first[issue]]], issue)
+  const all = 'If you received a damaged or incorrect item, or an item is missing, contact us.'
+  for (const issue of issues) assert.deepEqual(quotes(all, 'REFUND', issue), [all])
+  for (const list of [
+    'If your item is damaged, incorrect or missing, contact us.',
+    'If any product arrived broken, wrong, or incomplete, we will send a replacement.',
+  ])
+    for (const issue of issues) assert.deepEqual(quotes(list, 'REFUND', issue), [list], issue)
+  const only = 'We do not accept returns unless the item is defective.'
+  assert.deepEqual(quotes(only, 'REFUND', 'damaged'), [only])
+  assert.deepEqual(quotes(only, 'REFUND', 'size'), [])
+})
+
+test('T16 every kind of order can be written, followed up and closed', () => {
+  const fields = {
+    size: { expected: 'L', received: 'S' },
+    item: { expected: 'Blue, 12 oz', received: 'Green, 16 oz' },
+    missing: { expected: '3 jars', received: '2 jars' },
+    damaged: { expected: '', received: 'Cracked lid' },
+  }
+  for (const issue of issues) {
+    const mine = personalOrder({ ...practice, policy: '', issue, ...fields[issue] })!
+    assert.equal(mine.issue, issue)
+    assert.equal(personalOrder({ ...practice, issue, ...fields[issue], received: '' }), null)
+    for (const goal of ['REFUND', 'EXCHANGE'] as const)
+      for (const ko of [true, false])
+        for (const guided of [true, false]) {
+          const text = letter(mine, goal, ko, guided)
+          assert.ok(text.includes(fields[issue].received))
+          if (issue !== 'size') assert.doesNotMatch(text, /\bsize\b|크기/)
+        }
+    let s = act(initial('private'), { type: 'order', order: mine })
+    s = act(act(s, { type: 'goal', goal: 'EXCHANGE' }), { type: 'plain' })
+    s = act(s, { type: 'submit', generation: s.generation })
+    s = act(s, { type: 'replacement', size: mine.received })
+    assert.equal(s.phase, 'recheck')
+    s = act(s, { type: 'replacement', size: mine.expected })
+    assert.equal(s.phase, 'done')
+  }
+})
+
+test('T16 the helper knows four problem codes for private orders and one for the demo', () => {
+  const ask = (demo: boolean, issue: Issue) => {
+    let reply = ''
+    const self = {
+      postMessage: (x: string) => (reply = x),
+      close: () => {},
+      onmessage: (_: { data: unknown }) => {},
+    }
+    runInNewContext(workerSource(demo), { self })
+    self.onmessage({ data: connection('REFUND', issue) })
+    return reply
+  }
+  for (const issue of issues) {
+    assert.equal(ask(false, issue), 'ASK_REFUND_TERMS')
+    assert.equal(ask(true, issue), issue === 'size' ? 'LABEL_AND_ORIGINAL_SHIPPING' : 'DENY')
+  }
 })

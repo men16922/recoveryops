@@ -11,11 +11,19 @@ import {
   LockKeyhole,
 } from 'lucide-react'
 import type { Case, Event } from '../lib/machine'
-import { checkSize, goalName, money, reconcile, type Goal, orderText } from '../lib/order'
+import {
+  checkSize,
+  goalName,
+  money,
+  reconcile,
+  type Goal,
+  orderText,
+  issueName,
+} from '../lib/order'
 import { letter } from '../lib/letter'
 import { type Translate, Action, Safe } from './parts'
 import type { Info } from './details'
-import { relevant, type Clause } from '../lib/clauses'
+import { applies, relevant, type Clause } from '../lib/clauses'
 
 export type PanelProps = {
   s: Case
@@ -75,11 +83,13 @@ export function Review({ s, send, t, ko, show }: PanelProps) {
       >
         {goal === 'REFUND' ? <HandCoins size={22} /> : <Repeat2 size={21} />}
         <span>
-          <b>{goalName(goal, ko)}</b>
+          <b>{goalName(goal, ko, o.issue)}</b>
           <small>
             {goal === 'REFUND'
               ? money(o.target)
-              : t('Size', '크기') + ' · ' + orderText(o, 'expected', ko)}
+              : o.issue === 'size'
+                ? t('Size', '크기') + ' · ' + orderText(o, 'expected', ko)
+                : t('What you ordered', '주문한 상품')}
           </small>
         </span>
         <i>{checked ? <Check size={13} strokeWidth={3} /> : null}</i>
@@ -116,9 +126,9 @@ export function Review({ s, send, t, ko, show }: PanelProps) {
               )}
         </p>
         <div className="tokens">
-          <span>{t('Wrong size', '크기 불일치')}</span>
+          <span>{issueName(o.issue, ko)}</span>
           <span>{t('Delivered', '배송 완료')}</span>
-          <span>{goalName(s.goal, ko)}</span>
+          <span>{goalName(s.goal, ko, o.issue)}</span>
         </div>
         <div className="fineprint">
           <LockKeyhole size={15} />
@@ -166,16 +176,19 @@ export function Review({ s, send, t, ko, show }: PanelProps) {
 }
 
 function Quotes({ s, send, t }: Pick<PanelProps, 's' | 'send' | 't'>) {
-  const clauses = relevant(s.order!.clauses ?? [], s.goal)
+  const { issue, clauses: found = [] } = s.order!
+  const clauses = relevant(found, s.goal, issue)
   if (!clauses.length) return null
   const scope = (c: Clause) =>
     c.scope === 'seller-error'
-      ? t('Seller’s mistake', '판매자 실수')
+      ? applies(c, issue)
+        ? c.source
+          ? t('Found by AI · read before adding', 'AI가 찾음 · 읽어 보고 추가하세요')
+          : t('Seller’s mistake', '판매자 실수')
+        : t('Different problem or limit', '다른 문제·제한 조건')
       : c.scope === 'change-of-mind'
         ? t('Change of mind', '단순 변심')
-        : c.scope === 'damage'
-          ? t('Damaged item', '파손·불량')
-          : t('General term', '일반 조건')
+        : t('General term', '일반 조건')
   const option = (c: Clause) => (
     <label key={c.id} data-scope={c.scope}>
       <input
@@ -186,12 +199,12 @@ function Quotes({ s, send, t }: Pick<PanelProps, 's' | 'send' | 't'>) {
       />
       <span>
         <b>{scope(c)}</b>
-        <span lang="en">{c.text}</span>
+        <span lang={c.source ? undefined : 'en'}>{c.text}</span>
       </span>
     </label>
   )
-  const covers = clauses.filter((c) => c.helps)
-  const others = clauses.filter((c) => !c.helps)
+  const covers = clauses.filter((c) => applies(c, issue))
+  const others = clauses.filter((c) => !applies(c, issue))
   return (
     <fieldset className="quotes" data-testid="quotes">
       <legend>{t('From the policy you pasted', '붙여넣은 약관에서 찾은 문장')}</legend>
@@ -200,8 +213,8 @@ function Quotes({ s, send, t }: Pick<PanelProps, 's' | 'send' | 't'>) {
       ) : (
         <p>
           {t(
-            'Nothing here clearly covers a wrong item, so the message asks the seller.',
-            '오배송에 명확히 해당하는 문장이 없어 판매자에게 묻는 문안을 만들었습니다.',
+            'Nothing here clearly covers this problem, so the message asks the seller.',
+            '이 문제에 명확히 해당하는 문장이 없어 판매자에게 묻는 문안을 만들었습니다.',
           )}
         </p>
       )}

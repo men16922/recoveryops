@@ -16,7 +16,15 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { initial, transition, type Case, type Event } from '../lib/machine'
-import { money, checkSize, orderText, blank, type LocalFields, reconcile } from '../lib/order'
+import {
+  money,
+  checkSize,
+  orderText,
+  blank,
+  type LocalFields,
+  reconcile,
+  goalName,
+} from '../lib/order'
 import { runAdvisor } from '../lib/assistant'
 import { exampleEligible } from '../lib/eligibility'
 import productPhoto from '../public/stress-balls.webp'
@@ -163,8 +171,8 @@ function headline(s: Case, t: Translate) {
       t('Check your own order', '내 주문 확인하기'),
       '',
       t(
-        'Compare size labels from one purchase.',
-        '한 주문의 상품 규격과 수령한 규격을 비교합니다.',
+        'Wrong size, wrong item, something missing or damaged.',
+        '크기 불일치, 다른 상품, 누락, 파손을 확인합니다.',
       ),
     ]
   if (s.phase === 'review' || s.phase === 'asking')
@@ -178,7 +186,12 @@ function headline(s: Case, t: Translate) {
           ),
         ]
       : [
-          t('The size labels differ.', '주문한 규격과 받은 규격이 달라요.'),
+          {
+            size: t('The size labels differ.', '주문한 규격과 받은 규격이 달라요.'),
+            item: t('That isn’t what you ordered.', '주문한 상품이 아니에요.'),
+            missing: t('Part of your order is missing.', '주문한 상품이 일부 빠졌어요.'),
+            damaged: t('It didn’t arrive in good shape.', '상품 상태에 문제가 있어요.'),
+          }[s.order!.issue],
           '',
           t(
             'Choose what you want to ask your seller for.',
@@ -206,8 +219,8 @@ function headline(s: Case, t: Translate) {
       refund
         ? t('Ask the seller to check the remaining balance.', '남은 금액만 판매자에게 확인하세요.')
         : t(
-            'Ask the store to check the label before shipping.',
-            '다시 발송하기 전에 라벨을 확인해 달라고 요청하세요.',
+            'Ask the store to check the order before shipping again.',
+            '다시 발송하기 전에 주문 내용을 확인해 달라고 요청하세요.',
           ),
     ]
   if (s.phase === 'done')
@@ -234,8 +247,8 @@ function headline(s: Case, t: Translate) {
             '입금된 금액과 예상 환급액이 다릅니다.',
           )
         : t(
-            'The new label doesn’t match the original order.',
-            '다시 받은 제품도 주문한 규격과 다릅니다.',
+            'The replacement doesn’t match the original order.',
+            '다시 받은 상품도 처음 주문한 내용과 다릅니다.',
           ),
     ]
   return [
@@ -244,8 +257,8 @@ function headline(s: Case, t: Translate) {
     refund
       ? t('Keep the order open until the money arrives.', '실제로 금액이 입금될 때까지 확인하세요.')
       : t(
-          'Keep the order open until the right size arrives.',
-          '주문한 규격의 제품을 받을 때까지 확인하세요.',
+          'Keep the order open until the right item arrives.',
+          '주문한 상품을 받을 때까지 확인하세요.',
         ),
   ]
 }
@@ -270,8 +283,11 @@ function ProgressNote({ s, t }: { s: Case; t: Translate }) {
         {refund
           ? money(amount) + ' / ' + money(s.order.target) + ' ' + t('credited', '입금')
           : s.phase === 'done'
-            ? t('Size confirmed', '크기 확인')
-            : t('Exchange', '교환 희망')}
+            ? t('Replacement confirmed', '교환품 확인')
+            : t(
+                goalName('EXCHANGE', false, s.order.issue),
+                goalName('EXCHANGE', true, s.order.issue),
+              )}
       </span>
     </div>
   )
@@ -323,7 +339,7 @@ export default function Home() {
     let stop: (() => void) | undefined
     queueMicrotask(() => {
       if (active)
-        stop = runAdvisor(exampleEligible(s.order!), s.goal, (ok) => {
+        stop = runAdvisor(exampleEligible(s.order!), s.goal, s.order!.issue, (ok) => {
           if (active) dispatch({ type: 'advice', generation: s.generation, ok })
         })
     })

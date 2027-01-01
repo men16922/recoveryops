@@ -1,8 +1,14 @@
-import type { Goal } from './order'
+import type { Goal, Issue } from './order'
 import evaluation from './policy-evaluation.json'
 
-export function connection(goal: Goal) {
-  return Object.freeze({ issue: 'SIZE_MISMATCH', stage: 'DELIVERED', request: goal })
+const codes: Record<Issue, string> = {
+  size: 'SIZE_MISMATCH',
+  item: 'WRONG_ITEM',
+  missing: 'MISSING_ITEM',
+  damaged: 'DAMAGED_ITEM',
+}
+export function connection(goal: Goal, issue: Issue = 'size') {
+  return Object.freeze({ issue: codes[issue], stage: 'DELIVERED', request: goal })
 }
 // Compile a separate single-use worker. Only reviewed policy flags are built into its source.
 // Exact enum values come from the build, not a customer field or a free-form model response.
@@ -13,7 +19,7 @@ const policy=${demo ? JSON.stringify(evaluation.result) : 'null'};
 self.onmessage=({data})=>{
   const allowed=!consumed && data && typeof data==='object' && !Array.isArray(data) &&
    Object.keys(data).length===3 && ['issue','request','stage'].every(key=>Object.hasOwn(data,key)) &&
-   data.issue==='SIZE_MISMATCH' && data.stage==='DELIVERED' &&
+   ${demo ? "data.issue==='SIZE_MISMATCH'" : "['SIZE_MISMATCH','WRONG_ITEM','MISSING_ITEM','DAMAGED_ITEM'].includes(data.issue)"} && data.stage==='DELIVERED' &&
    (data.request==='REFUND'||data.request==='EXCHANGE');
   consumed=true;
   if(!allowed)self.postMessage('DENY');
@@ -25,7 +31,12 @@ self.onmessage=({data})=>{
   self.close();
 }`
 }
-export function runAdvisor(demo: boolean, goal: Goal, complete: (ok: boolean) => void) {
+export function runAdvisor(
+  demo: boolean,
+  goal: Goal,
+  issue: Issue,
+  complete: (ok: boolean) => void,
+) {
   const expected = demo
     ? goal === 'REFUND'
       ? 'LABEL_AND_ORIGINAL_SHIPPING'
@@ -59,7 +70,7 @@ export function runAdvisor(demo: boolean, goal: Goal, complete: (ok: boolean) =>
     }
     worker.onmessageerror = () => finish(false)
     timer = window.setTimeout(() => finish(false), 3000)
-    worker.postMessage(connection(goal))
+    worker.postMessage(connection(goal, issue))
   } catch {
     finish(false)
   }

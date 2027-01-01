@@ -58,6 +58,12 @@ export function Details({
               '이 탭에서 크기와 금액을 대조합니다. 메일함 접근 권한, 카드 정보, 계정 연결이 필요하지 않습니다.',
             )}
           </p>
+          <p>
+            {t(
+              'If you press “Ask AI to read it too”, the policy you pasted is sent to Amazon Bedrock once. Your order is not sent, and this app does not save the text.',
+              '‘AI에게도 읽어 달라고 하기’를 누르면 붙여넣은 약관만 Amazon Bedrock에 한 번 보냅니다. 주문 정보는 보내지 않으며, 이 앱은 약관을 저장하지 않습니다.',
+            )}
+          </p>
           {order && order.expected !== order.received && order.received && (
             <>
               <h3>
@@ -82,7 +88,7 @@ export function Details({
               </p>
               {(choosing || last) && (
                 <pre data-testid="payload">
-                  {JSON.stringify(connection(choosing ? goal : last!), null, 2)}
+                  {JSON.stringify(connection(choosing ? goal : last!, order.issue), null, 2)}
                 </pre>
               )}
               {choosing && (

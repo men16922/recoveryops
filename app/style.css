@@ -1689,3 +1689,54 @@ textarea::placeholder {
   color: var(--muted);
   font-size: 12.5px;
 }
+
+.issues {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.issues button {
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid #bfcfc3;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 13.5px;
+  font-weight: 560;
+}
+.issues button[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--mist);
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+@media (max-width: 560px) {
+  .issues {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.reader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.reader .btn {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.reader p {
+  margin: 0;
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .reader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+}

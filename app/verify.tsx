@@ -20,6 +20,7 @@ export function Verify({ s, send, ko, t }: PanelProps) {
   const waiting = s.phase === 'waiting' || s.phase === 'followPending'
   const done = s.phase === 'done'
   const expected = orderText(o, 'expected', ko)
+  const sized = o.issue === 'size'
   const [amount, setAmount] = useState('')
   const [size, setSize] = useState('')
   const [invalid, setInvalid] = useState(false)
@@ -109,19 +110,25 @@ export function Verify({ s, send, ko, t }: PanelProps) {
     return (
       <>
         <div className="compare-pair">
-          <span>{t('Size you ordered', '주문했던 크기')}</span>
+          <span>
+            {sized
+              ? t('Size you ordered', '주문했던 크기')
+              : t('You should have', '받아야 할 상품')}
+          </span>
           <b>{expected}</b>
         </div>
         <p className="sub">
           {t(
-            'Check the replacement label only after delivery. Until then, leave the case open.',
-            '교환품을 받은 뒤 라벨을 확인하세요. 받기 전에는 미확인 상태로 둡니다.',
+            'Check the replacement only after delivery. Until then, leave the case open.',
+            '교환품을 받은 뒤 확인하세요. 받기 전에는 미확인 상태로 둡니다.',
           )}
         </p>
-        {demo ? (
+        {demo || !sized ? (
           <div className="stack">
             <Action id="size-ok" onClick={() => send({ type: 'replacement', size: o.expected })}>
-              {t('Large arrived', '대형을 받았어요')}
+              {demo
+                ? t('Large arrived', '대형을 받았어요')
+                : t('The right item arrived', '제대로 받았어요')}
             </Action>
             <Action
               id="size-wrong"
@@ -129,7 +136,9 @@ export function Verify({ s, send, ko, t }: PanelProps) {
               arrow={false}
               onClick={() => send({ type: 'replacement', size: o.received })}
             >
-              {t('Small arrived again', '소형이 또 왔어요')}
+              {demo
+                ? t('Small arrived again', '소형이 또 왔어요')
+                : t('It’s still not right', '아직 문제가 있어요')}
             </Action>
           </div>
         ) : (
@@ -185,7 +194,9 @@ export function Verify({ s, send, ko, t }: PanelProps) {
         <h2>
           {refund
             ? t('Full refund matched', '전액 환급을 확인했어요')
-            : t('The size matches', '교환품의 크기가 맞아요')}
+            : sized
+              ? t('The size matches', '교환품의 크기가 맞아요')
+              : t('The right item arrived', '주문한 상품을 받았어요')}
         </h2>
         <p className="sub">
           {refund
@@ -199,8 +210,8 @@ export function Verify({ s, send, ko, t }: PanelProps) {
                   '직접 확인한 누적 입금액이 예상 환급액과 일치합니다.',
                 )
             : t(
-                'The replacement matches the size you originally selected.',
-                '교환품의 크기가 처음 주문한 규격과 일치합니다.',
+                'The replacement matches your original order.',
+                '교환품이 처음 주문한 내용과 일치합니다.',
               )}
         </p>
         {refund ? (
@@ -240,7 +251,11 @@ export function Verify({ s, send, ko, t }: PanelProps) {
         <div className="status-icon warn">
           <TriangleAlert />
         </div>
-        <h2>{t('The replacement still differs', '교환품도 크기가 달라요')}</h2>
+        <h2>
+          {sized
+            ? t('The replacement still differs', '교환품도 크기가 달라요')
+            : t('The replacement isn’t right', '다시 받은 상품에도 문제가 있어요')}
+        </h2>
         <div className="balance">
           <Line a={t('Ordered', '주문')} b={expected} />
           <Line
@@ -252,7 +267,7 @@ export function Verify({ s, send, ko, t }: PanelProps) {
           {t('Ask for a correction', '다시 문의하기')}
         </Action>
         <details className="edit-proof">
-          <summary>{t('Check a different label', '규격 다시 확인')}</summary>
+          <summary>{t('Check again', '다시 확인')}</summary>
           {exchangeCheck()}
         </details>
       </>

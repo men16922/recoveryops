@@ -1,14 +1,36 @@
-# Checking the clause finder against real return policies
+# Checking the policy readers against real return policies
 
-On January 2, 2027 we requested the public refund policy page of 48 online stores. 26 returned readable policy text. We ran [the clause finder](../lib/clauses.ts) on all 26 and searched the same text by hand for wrong, incorrect, mistaken and misdescribed items.
+On January 2, 2027 we requested the public refund policy pages of online stores in four rounds and kept the pages that returned readable text. That gave 132 different policies. We looked for one thing: does the policy say what happens when **the store** sends a wrong item?
 
-| Question | Policies out of 26 |
-|---|---|
-| Mentions a wrong or incorrect item sent by the store | 3 |
-| Says original shipping is refunded in that case | 1 |
-| Clause finder suggested a sentence | 3, the same three |
-| Clause finder suggested a rule that does not cover a wrong item | 0 |
+**20 of the 132 policies did.** The other 112 did not mention it on that page.
 
-The first 10 policies shaped the rules. They exposed two errors: a missed "non-refundable unless we sent the wrong item" sentence, and damaged-item rules treated as wrong-item rules. The other 16 were used to check the revised rules. One more fix followed: "not due to our error" had been read backwards in a policy from the first group.
+## The test that counts: 44 policies nobody had looked at
 
-This is a small convenience sample. It is not a survey of retailers. A store may cover wrong items on another page. Three positive cases are too few to estimate accuracy. The policy text belongs to the stores and is not included here. [The tests](../tests/clauses.test.ts) use sentences written for this project.
+The first three rounds shaped the [fixed rules](../lib/clauses.ts), the [AI instructions](../lib/bedrock.ts) and the [checks on the AI's answers](../lib/reader.ts). We then froze all three files, collected the fourth round and ran it. The only later change trims line breaks at the end of very long pages. We ran the 44 policies again with the released code and the wrong-item results were the same. Seven of the 44 policies covered a wrong item.
+
+| Reader                        | Policies found, out of 7 | Policies with a wrong suggestion, out of 37 |
+| ----------------------------- | ------------------------ | ------------------------------------------- |
+| Fixed rules in the browser    | 5                        | 0                                           |
+| Fixed rules and the AI reader | 6                        | 0                                           |
+
+The policy that only the AI found promises a full refund and free return delivery to customers who received items "incorrectly". Both readers missed a policy that mentions an item that is "damaged, incorrect or missing" in passing. The shipped version still misses it.
+
+## Why there is a second reader
+
+In the third round the rules found 2 of 4 policies. One they missed says "different from what you ordered". Our own keyword search had missed it too. The model found it.
+
+The model alone was not good enough either. With our first instructions, Amazon Nova 2 Lite also reported wrong-item rules in 6 policies of that round that had none, mostly by stretching a rule about defects. Tighter instructions and the checks in code removed those. Earlier Nova models and Claude Haiku 4.5 also reported rules that were not there.
+
+## Errors the real text exposed
+
+- "Non-refundable unless we sent you the wrong item" starts with no and was skipped.
+- Rules for damaged goods were used for a wrong size.
+- "Not due to our error" was read backwards.
+- "If you sent the wrong item to us" is the buyer's mistake.
+- "Loss or damage" in a liability paragraph is not a damaged parcel.
+
+## Limits
+
+This is a convenience sample, mostly of stores on one commerce platform. It is not a survey of retailers, and a store may cover wrong items on another page. Seven positive cases are too few to estimate accuracy. Each sentence was judged once, without a second reviewer. The candidates came from both readers and a keyword search, so a rule that all three missed would not be counted. The stores own the policy text and it is not included here. [The](../tests/clauses.test.ts) [tests](../tests/reader.test.ts) use sentences written for this project.
+
+Reading the 44 policies with Nova 2 Lite used 84,819 input and 2,226 output tokens. At the AWS list price on that day, $0.33 and $2.75 per million, this is about $0.034, or $0.0008 per policy.
